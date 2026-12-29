@@ -16,6 +16,7 @@ function createStore(storage) {
   }
   if (typeof state.settings.translateTo !== "string") state.settings.translateTo = "zh-Hans";
   if (typeof state.settings.showTranslation !== "boolean") state.settings.showTranslation = false;
+  if (!state.groups || typeof state.groups !== "object") state.groups = {};
 
   function save() {
     try {
@@ -36,6 +37,9 @@ function createStore(storage) {
     }
     return state.videos[videoId];
   }
+
+  const cleanName = (name) => (typeof name === "string" ? name.trim() : "");
+  const newGroupId = () => "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
   return {
     get state() {
@@ -105,6 +109,46 @@ function createStore(storage) {
     setFolded(videoId, folded) {
       ensureVideo(videoId).folded = folded;
       save();
+    },
+    createGroup(name) {
+      const clean = cleanName(name);
+      if (!clean) return null;
+      let id = newGroupId();
+      while (state.groups[id]) id = newGroupId();
+      state.groups[id] = { name: clean, folded: false, createdAt: new Date().toISOString() };
+      save();
+      return id;
+    },
+    renameGroup(id, name) {
+      const clean = cleanName(name);
+      if (!state.groups[id] || !clean) return false;
+      state.groups[id].name = clean;
+      save();
+      return true;
+    },
+    deleteGroup(id) {
+      delete state.groups[id];
+      for (const video of Object.values(state.videos)) {
+        if (video.groupId === id) delete video.groupId;
+      }
+      save();
+    },
+    setGroupFolded(id, folded) {
+      if (!state.groups[id]) return;
+      state.groups[id].folded = folded;
+      save();
+    },
+    moveVideo(videoId, groupId) {
+      const video = ensureVideo(videoId);
+      if (groupId && state.groups[groupId]) video.groupId = groupId;
+      else delete video.groupId;
+      save();
+    },
+    // The video's group id, or null when ungrouped or its group no longer exists.
+    groupOf(videoId) {
+      const video = state.videos[videoId];
+      const id = video && video.groupId;
+      return id && state.groups[id] ? id : null;
     },
     setRewindSeconds(n) {
       state.settings.rewindSeconds = n;

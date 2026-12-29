@@ -181,3 +181,75 @@ test("setTitle, setFolded, setRewindSeconds persist", () => {
   assert.strictEqual(reloaded.getVideo("vid00000001").folded, true);
   assert.strictEqual(reloaded.state.settings.rewindSeconds, 5);
 });
+
+test("groups default to {} also for pre-existing stored state", () => {
+  const old = JSON.stringify({ settings: { rewindSeconds: 3 }, lastVideoId: null, videos: {} });
+  const store = createStore(fakeStorage(old));
+  assert.deepStrictEqual(store.state.groups, {});
+});
+
+test("createGroup trims, persists, rejects blank", () => {
+  const storage = fakeStorage();
+  const store = createStore(storage);
+  const id = store.createGroup("  IELTS ");
+  assert.strictEqual(typeof id, "string");
+  assert.strictEqual(store.state.groups[id].name, "IELTS");
+  assert.strictEqual(store.state.groups[id].folded, false);
+  assert.strictEqual(JSON.parse(storage.dump()).groups[id].name, "IELTS");
+  assert.strictEqual(store.createGroup("   "), null);
+  assert.strictEqual(Object.keys(store.state.groups).length, 1);
+});
+
+test("moveVideo assigns and clears groupId", () => {
+  const store = createStore(fakeStorage());
+  store.setLastVideo("vid00000001");
+  const id = store.createGroup("A");
+  store.moveVideo("vid00000001", id);
+  assert.strictEqual(store.groupOf("vid00000001"), id);
+  store.moveVideo("vid00000001", null);
+  assert.strictEqual(store.groupOf("vid00000001"), null);
+  assert.strictEqual("groupId" in store.getVideo("vid00000001"), false);
+  store.moveVideo("vid00000001", "nope");
+  assert.strictEqual(store.groupOf("vid00000001"), null);
+});
+
+test("deleteGroup ungroups its videos without deleting them", () => {
+  const store = createStore(fakeStorage());
+  const id = store.createGroup("A");
+  store.setLastVideo("vid00000001");
+  store.setLastVideo("vid00000002");
+  store.moveVideo("vid00000001", id);
+  store.moveVideo("vid00000002", id);
+  store.deleteGroup(id);
+  assert.strictEqual(store.state.groups[id], undefined);
+  assert.ok(store.getVideo("vid00000001"));
+  assert.ok(store.getVideo("vid00000002"));
+  assert.strictEqual(store.groupOf("vid00000001"), null);
+  assert.strictEqual(store.groupOf("vid00000002"), null);
+});
+
+test("renameGroup and setGroupFolded persist", () => {
+  const storage = fakeStorage();
+  const store = createStore(storage);
+  const id = store.createGroup("Old");
+  assert.strictEqual(store.renameGroup(id, " New "), true);
+  assert.strictEqual(store.state.groups[id].name, "New");
+  assert.strictEqual(store.renameGroup(id, "  "), false);
+  assert.strictEqual(store.state.groups[id].name, "New");
+  assert.strictEqual(store.renameGroup("nope", "X"), false);
+  store.setGroupFolded(id, true);
+  const persisted = JSON.parse(storage.dump());
+  assert.strictEqual(persisted.groups[id].name, "New");
+  assert.strictEqual(persisted.groups[id].folded, true);
+});
+
+test("groupOf ignores a dangling groupId", () => {
+  const raw = JSON.stringify({
+    settings: { rewindSeconds: 3 },
+    lastVideoId: null,
+    groups: {},
+    videos: { vid00000001: { title: "x", timestamps: [], groupId: "gone" } },
+  });
+  const store = createStore(fakeStorage(raw));
+  assert.strictEqual(store.groupOf("vid00000001"), null);
+});

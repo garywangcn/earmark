@@ -236,3 +236,12 @@ test("transcriptFilename sanitises and falls back to the id", () => {
   assert.strictEqual(transcriptFilename('Ep 1: "Why?"', "abcdefghijk"), "Ep 1 Why.txt");
   assert.strictEqual(transcriptFilename("  ", "abcdefghijk"), "abcdefghijk.txt");
 });
+
+test("formatTranscriptText does not repeat a translation under lines that have none", () => {
+  const lines = formatTranscriptText({
+    ...transcriptBase,
+    snippets: [{ start: 0, text: "a" }, { start: 8, text: "b" }, { start: 20, text: "c" }],
+    translated: [{ start: 0, text: "A" }, { start: 8.2, text: "B" }],
+  }).split("\n").slice(4, -1);
+  assert.deepStrictEqual(lines, ["  0:00  a", "        A", "  0:08  b", "        B", "  0:20  c"]);
+});

@@ -99,7 +99,7 @@ const collapse = (text) => String(text || "").replace(/\s+/g, " ").trim();
 
 // The full transcript as a readable text file: a header, then one
 // "  m:ss  line" per caption, starred (★) when it falls in a mark's replay
-// window, with the translated line (if given) aligned underneath.
+// window, with the translated cue at the same time (if given) aligned underneath.
 function formatTranscriptText({ title, videoId, snippets, translated, marks, rewindSeconds, date }) {
   const starred = new Set();
   for (const m of marks || []) {
@@ -111,7 +111,9 @@ function formatTranscriptText({ title, videoId, snippets, translated, marks, rew
     const prefix = `${starred.has(s) ? "★ " : "  "}${formatTime(s.start)}  `;
     out.push(prefix + collapse(s.text));
     if (hasTranslation) {
-      const t = findSnippet(translated, s.start);
+      // Translated tracks share the original's cue timings; only take a cue
+      // starting at the same moment, so untranslated lines don't repeat one.
+      const t = translated.find((x) => Math.abs(x.start - s.start) < 0.5);
       const tText = t && collapse(t.text);
       if (tText) out.push(" ".repeat(prefix.length) + tText);
     }

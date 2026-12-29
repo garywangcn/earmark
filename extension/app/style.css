@@ -88,8 +88,9 @@ body {
 
 #empty-hint { color: #888; font-size: 13px; }
 
-#sidebar-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+#sidebar-actions { display: flex; gap: 6px; margin-bottom: 12px; }
 #sidebar-actions button {
+  white-space: nowrap;
   flex: 1;
   padding: 6px 10px;
   border: 1px solid #ccc;
@@ -145,3 +146,66 @@ main {
 }
 #translation-toggle:hover:not(:disabled), #download-transcript-btn:hover:not(:disabled) { border-color: #1a73e8; color: #1a73e8; }
 #translation-toggle:disabled, #download-transcript-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Groups (folders) of videos */
+.folder { margin-bottom: 12px; border: 1px solid #e6e6ea; border-radius: 8px; background: #fafafb; }
+.folder-header { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 2px; }
+.folder-name {
+  font-weight: 700;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.folder-name::before { content: "📂 "; }
+.folder-count { color: #888; font-size: 12px; flex: 1; }
+.folder-rename { border: none; background: none; cursor: pointer; color: #999; font-size: 14px; padding: 4px; }
+.folder-rename:hover { color: #1a73e8; }
+.folder-body { padding: 0 6px 4px 10px; }
+.folder-body .video-group:last-child { margin-bottom: 4px; }
+.folder-empty { color: #999; font-size: 12px; margin: 2px 0 8px 18px; }
+.folder-name-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid #1a73e8;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.folder-header .folder-name-input { margin-bottom: 0; }
+
+.group-header { position: relative; }
+.move { border: none; background: none; cursor: pointer; font-size: 13px; padding: 4px 2px; opacity: 0.45; flex-shrink: 0; }
+.move:hover { opacity: 1; }
+.move-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  min-width: 180px;
+  max-width: 260px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+.move-option {
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.move-option:hover { background: #e8f0fe; }
+.move-option.selected { font-weight: 600; color: #1a73e8; }

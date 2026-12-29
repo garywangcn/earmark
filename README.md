@@ -47,9 +47,19 @@ localStorage — use **Export**/**Import** to move your lists between them.
    video and jump straight there. The ▾ button folds/unfolds each video's
    list; the × next to a title removes the video and all its timestamps.
    Everything is stored in your browser's localStorage.
-5. **Export** downloads all lists as a JSON file; **Import** merges such a
-   file back in (new videos are added, timestamps are combined without
-   duplicates — useful for backup or moving to another browser).
+5. **+ New group** (top of the sidebar) creates a group (folder). Use the 📁
+   button on a video to move it into a group, back to "No group", or into a
+   brand-new group. Groups are listed first, then ungrouped videos; ✎ renames
+   a group, × deletes it (its videos are kept, just ungrouped), ▾ folds it.
+6. **⬇ Transcript** (under the player) downloads the current video's full
+   transcript as a readable `.txt` file: one timestamped line per caption,
+   lines around your marks flagged with ★, and the translation under each
+   line when translations are shown. It's enabled once captions have loaded.
+7. **Export** downloads all lists — including groups and which videos belong
+   to them — as a JSON file; **Import** merges such a file back in (new videos
+   and groups are added, timestamps are combined without duplicates, videos
+   you already grouped stay where they are — useful for backup or moving to
+   another browser). Older export files without groups still import.
 
 Subtitle lines come from the video's captions (manual track preferred, else
 auto-generated), shown up to two lines — hover an entry to see the full text.

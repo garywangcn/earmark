@@ -16,6 +16,7 @@ const els = {
   exportBtn: document.getElementById("export-btn"),
   importBtn: document.getElementById("import-btn"),
   importFile: document.getElementById("import-file"),
+  newGroupBtn: document.getElementById("new-group-btn"),
   downloadTranscriptBtn: document.getElementById("download-transcript-btn"),
 };
 
@@ -150,49 +151,181 @@ function renderTimestamps(videoId, video) {
   return ul;
 }
 
+// Sidebar UI state that lives only for this page view.
+// `draft` keeps typed text across re-renders (e.g. a title fetch landing mid-typing).
+let nameEdit = null; // { kind: "new", moveVideoId?, draft? } | { kind: "rename", groupId, draft? }
+let menuFor = null; // videoId whose "Move to group" menu is open
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// Inline text input for naming a group. Enter or blur commits a non-blank
+// name; Escape or a blank name cancels. Either way `nameEdit` is cleared.
+function nameEditor(initial, onCommit) {
+  const input = el("input", "folder-name-input");
+  input.type = "text";
+  input.placeholder = "Group name";
+  input.value = nameEdit && typeof nameEdit.draft === "string" ? nameEdit.draft : initial;
+  const edit = nameEdit;
+  let done = false;
+  const finish = (commit) => {
+    if (done) return;
+    done = true;
+    nameEdit = null;
+    const name = input.value.trim();
+    if (commit && name) onCommit(name);
+    renderList();
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") finish(true);
+    else if (e.key === "Escape") finish(false);
+  });
+  input.addEventListener("input", () => {
+    if (edit) edit.draft = input.value;
+  });
+  // Ignore the blur a re-render causes by removing the input.
+  input.addEventListener("blur", () => {
+    if (input.isConnected) finish(true);
+  });
+  return input;
+}
+
+function renderMoveMenu(videoId) {
+  const menu = el("div", "move-menu");
+  const current = store.groupOf(videoId);
+  const option = (label, selected, onPick) => {
+    const b = el("button", "move-option" + (selected ? " selected" : ""), (selected ? "✓ " : "") + label);
+    b.type = "button";
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      menuFor = null;
+      onPick();
+      renderList();
+    });
+    menu.appendChild(b);
+  };
+  for (const [gid, group] of sortedGroups()) {
+    option(group.name, gid === current, () => store.moveVideo(videoId, gid));
+  }
+  option("No group", current === null, () => store.moveVideo(videoId, null));
+  option("+ New group…", false, () => {
+    nameEdit = { kind: "new", moveVideoId: videoId };
+  });
+  return menu;
+}
+
+function renderVideo(videoId, video) {
+  const section = el("section", "video-group" + (videoId === currentVideoId ? " current" : ""));
+  const header = el("div", "group-header");
+  const fold = el("button", "fold", video.folded ? "▸" : "▾");
+  fold.title = "Fold/unfold list";
+  fold.addEventListener("click", () => {
+    store.setFolded(videoId, !video.folded);
+    renderList();
+  });
+  const title = el("button", "group-title", video.title);
+  title.title = video.title;
+  title.addEventListener("click", () => {
+    if (window.getSelection().toString()) return;
+    if (videoId !== currentVideoId) loadVideo(videoId);
+  });
+  const move = el("button", "move", "📁");
+  move.title = "Move to group";
+  move.addEventListener("click", (e) => {
+    e.stopPropagation();
+    menuFor = menuFor === videoId ? null : videoId;
+    renderList();
+  });
+  const delVideo = el("button", "delete", "×");
+  delVideo.title = "Remove this video and its timestamps";
+  delVideo.addEventListener("click", () => {
+    store.deleteVideo(videoId);
+    renderList();
+  });
+  header.append(fold, title, move, delVideo);
+  if (menuFor === videoId) header.appendChild(renderMoveMenu(videoId));
+  section.appendChild(header);
+  if (!video.folded) section.appendChild(renderTimestamps(videoId, video));
+  return section;
+}
+
+function renderFolder(groupId, group, videos) {
+  const section = el("section", "folder");
+  const header = el("div", "folder-header");
+  const fold = el("button", "fold", group.folded ? "▸" : "▾");
+  fold.title = "Fold/unfold group";
+  fold.addEventListener("click", () => {
+    store.setGroupFolded(groupId, !group.folded);
+    renderList();
+  });
+  header.appendChild(fold);
+  if (nameEdit && nameEdit.kind === "rename" && nameEdit.groupId === groupId) {
+    header.appendChild(nameEditor(group.name, (name) => store.renameGroup(groupId, name)));
+  } else {
+    const name = el("span", "folder-name", group.name);
+    name.title = group.name;
+    const count = el("span", "folder-count", `(${videos.length})`);
+    const rename = el("button", "folder-rename", "✎");
+    rename.title = "Rename group";
+    rename.addEventListener("click", () => {
+      nameEdit = { kind: "rename", groupId };
+      renderList();
+    });
+    const del = el("button", "delete", "×");
+    del.title = "Delete group (its videos are kept, ungrouped)";
+    del.addEventListener("click", () => {
+      store.deleteGroup(groupId);
+      renderList();
+    });
+    header.append(name, count, rename, del);
+  }
+  section.appendChild(header);
+  if (!group.folded) {
+    const body = el("div", "folder-body");
+    if (videos.length === 0) body.appendChild(el("p", "folder-empty", "Empty — use 📁 on a video to move it here."));
+    for (const [videoId, video] of videos) body.appendChild(renderVideo(videoId, video));
+    section.appendChild(body);
+  }
+  return section;
+}
+
+const sortedGroups = () =>
+  Object.entries(store.state.groups).sort((a, b) => a[1].name.localeCompare(b[1].name));
+
 function renderList() {
   els.groups.innerHTML = "";
   const videos = Object.entries(store.state.videos).sort((a, b) =>
     (b[1].updatedAt || "").localeCompare(a[1].updatedAt || "")
   );
   els.emptyHint.hidden = videos.length > 0;
+  let focusInput = null;
+  if (nameEdit && nameEdit.kind === "new") {
+    const { moveVideoId } = nameEdit;
+    focusInput = nameEditor("", (name) => {
+      const gid = store.createGroup(name);
+      if (gid && moveVideoId) store.moveVideo(moveVideoId, gid);
+    });
+    els.groups.appendChild(focusInput);
+  }
+  for (const [groupId, group] of sortedGroups()) {
+    const inGroup = videos.filter(([videoId]) => store.groupOf(videoId) === groupId);
+    els.groups.appendChild(renderFolder(groupId, group, inGroup));
+  }
   for (const [videoId, video] of videos) {
-    const section = document.createElement("section");
-    section.className = "video-group" + (videoId === currentVideoId ? " current" : "");
-    const header = document.createElement("div");
-    header.className = "group-header";
-    const fold = document.createElement("button");
-    fold.className = "fold";
-    fold.textContent = video.folded ? "▸" : "▾";
-    fold.title = "Fold/unfold list";
-    fold.addEventListener("click", () => {
-      store.setFolded(videoId, !video.folded);
-      renderList();
-    });
-    const title = document.createElement("button");
-    title.className = "group-title";
-    title.textContent = video.title;
-    title.title = video.title;
-    title.addEventListener("click", () => {
-      if (window.getSelection().toString()) return;
-      if (videoId !== currentVideoId) loadVideo(videoId);
-    });
-    const delVideo = document.createElement("button");
-    delVideo.className = "delete";
-    delVideo.textContent = "×";
-    delVideo.title = "Remove this video and its timestamps";
-    delVideo.addEventListener("click", () => {
-      store.deleteVideo(videoId);
-      renderList();
-    });
-    header.append(fold, title, delVideo);
-    section.appendChild(header);
-    if (!video.folded) section.appendChild(renderTimestamps(videoId, video));
-    els.groups.appendChild(section);
+    if (store.groupOf(videoId) === null) els.groups.appendChild(renderVideo(videoId, video));
   }
   updateDownloadButton();
+  const editor = focusInput || els.groups.querySelector(".folder-name-input");
+  if (editor) {
+    editor.focus();
+    editor.select();
+  }
   const latestEl = els.groups.querySelector("li.latest");
-  if (latestEl) latestEl.scrollIntoView({ block: "nearest" });
+  if (latestEl && !editor) latestEl.scrollIntoView({ block: "nearest" });
 }
 
 function fetchTitle(videoId) {
@@ -398,6 +531,26 @@ function importData(text) {
   showError("");
   renderList();
 }
+
+els.newGroupBtn.addEventListener("click", () => {
+  nameEdit = { kind: "new" };
+  menuFor = null;
+  renderList();
+});
+
+// Close the "Move to group" menu on any click outside it, or on Escape.
+document.addEventListener("click", (e) => {
+  if (menuFor && !e.target.closest(".move-menu")) {
+    menuFor = null;
+    renderList();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && menuFor) {
+    menuFor = null;
+    renderList();
+  }
+});
 
 els.importBtn.addEventListener("click", () => els.importFile.click());
 els.importFile.addEventListener("change", () => {

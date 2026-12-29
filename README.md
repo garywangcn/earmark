@@ -50,7 +50,8 @@ localStorage — use **Export**/**Import** to move your lists between them.
 5. **+ New group** (top of the sidebar) creates a group (folder). Use the 📁
    button on a video to move it into a group, back to "No group", or into a
    brand-new group. Groups are listed first, then ungrouped videos; ✎ renames
-   a group, × deletes it (its videos are kept, just ungrouped), ▾ folds it.
+   a group, × deletes it together with its videos and their marks (you're asked to
+   confirm first; an empty group is removed right away), ▾ folds it.
 6. **⬇ Transcript** (under the player) downloads the current video's full
    transcript as a readable `.txt` file: one timestamped line per caption,
    lines around your marks flagged with ★, and the translation under each

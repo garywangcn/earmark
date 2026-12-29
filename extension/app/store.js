@@ -164,10 +164,13 @@ function createStore(storage) {
       save();
       return true;
     },
+    // Deletes the group together with its videos (and their timestamps).
     deleteGroup(id) {
       delete state.groups[id];
-      for (const video of Object.values(state.videos)) {
-        if (video.groupId === id) delete video.groupId;
+      for (const [videoId, video] of Object.entries(state.videos)) {
+        if (video.groupId !== id) continue;
+        delete state.videos[videoId];
+        if (state.lastVideoId === videoId) state.lastVideoId = null;
       }
       save();
     },

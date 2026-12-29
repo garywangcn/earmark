@@ -156,6 +156,7 @@ function renderTimestamps(videoId, video) {
 let nameEdit = null; // { kind: "new", moveVideoId?, draft? } | { kind: "rename", groupId, draft? }
 let menuFor = null; // videoId whose "Move to group" menu is open
 let rendering = false; // true while renderList rebuilds the sidebar
+let confirmDeleteFor = null; // groupId whose "delete group and its videos?" prompt is showing
 
 function el(tag, className, text) {
   const e = document.createElement(tag);
@@ -261,6 +262,29 @@ function renderVideo(videoId, video) {
   return section;
 }
 
+function renderDeleteConfirm(groupId, group, count) {
+  const box = el("div", "folder-confirm");
+  const msg = el("span", "folder-confirm-text",
+    count === 1
+      ? `Delete "${group.name}" and its video with all its marks? This can't be undone.`
+      : `Delete "${group.name}" and its ${count} videos with all their marks? This can't be undone.`);
+  const yes = el("button", "folder-confirm-delete", "Delete");
+  yes.type = "button";
+  yes.addEventListener("click", () => {
+    confirmDeleteFor = null;
+    store.deleteGroup(groupId);
+    renderList();
+  });
+  const no = el("button", "folder-confirm-cancel", "Cancel");
+  no.type = "button";
+  no.addEventListener("click", () => {
+    confirmDeleteFor = null;
+    renderList();
+  });
+  box.append(msg, yes, no);
+  return box;
+}
+
 function renderFolder(groupId, group, videos) {
   const section = el("section", `folder c${group.color}`);
   const header = el("div", "folder-header");
@@ -284,14 +308,17 @@ function renderFolder(groupId, group, videos) {
       renderList();
     });
     const del = el("button", "delete", "×");
-    del.title = "Delete group (its videos are kept, ungrouped)";
+    del.title = "Delete this group and its videos";
     del.addEventListener("click", () => {
-      store.deleteGroup(groupId);
+      // Videos are deleted with the group, so ask first unless it's empty.
+      if (videos.length === 0) store.deleteGroup(groupId);
+      else confirmDeleteFor = groupId;
       renderList();
     });
     header.append(name, count, rename, del);
   }
   section.appendChild(header);
+  if (confirmDeleteFor === groupId) section.appendChild(renderDeleteConfirm(groupId, group, videos.length));
   if (!group.folded) {
     const body = el("div", "folder-body");
     if (videos.length === 0) body.appendChild(el("p", "folder-empty", "Empty — use 📁 on a video to move it here."));
@@ -566,8 +593,9 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && menuFor) {
+  if (e.key === "Escape" && (menuFor || confirmDeleteFor)) {
     menuFor = null;
+    confirmDeleteFor = null;
     renderList();
   }
 });

@@ -213,19 +213,23 @@ test("moveVideo assigns and clears groupId", () => {
   assert.strictEqual(store.groupOf("vid00000001"), null);
 });
 
-test("deleteGroup ungroups its videos without deleting them", () => {
-  const store = createStore(fakeStorage());
+test("deleteGroup deletes the group and its videos, keeping other videos", () => {
+  const storage = fakeStorage();
+  const store = createStore(storage);
   const id = store.createGroup("A");
   store.setLastVideo("vid00000001");
   store.setLastVideo("vid00000002");
+  store.setLastVideo("vid00000003");
   store.moveVideo("vid00000001", id);
-  store.moveVideo("vid00000002", id);
+  store.moveVideo("vid00000003", id);
   store.deleteGroup(id);
   assert.strictEqual(store.state.groups[id], undefined);
-  assert.ok(store.getVideo("vid00000001"));
+  assert.strictEqual(store.getVideo("vid00000001"), null);
+  assert.strictEqual(store.getVideo("vid00000003"), null);
   assert.ok(store.getVideo("vid00000002"));
-  assert.strictEqual(store.groupOf("vid00000001"), null);
-  assert.strictEqual(store.groupOf("vid00000002"), null);
+  assert.strictEqual(store.state.lastVideoId, null); // it pointed at a deleted video
+  const persisted = JSON.parse(storage.dump());
+  assert.deepStrictEqual(Object.keys(persisted.videos), ["vid00000002"]);
 });
 
 test("renameGroup and setGroupFolded persist", () => {

@@ -24,7 +24,8 @@
   `{}` when missing, like settings).
 - `video.groupId`: optional; absent/unknown id ⇒ ungrouped.
 - Store methods: `createGroup(name) → id`, `renameGroup(id, name)`,
-  `deleteGroup(id)` (its videos become ungrouped, nothing deleted),
+  `deleteGroup(id)` (deletes the group and its videos; the UI asks to confirm
+  first when the group has videos — changed 2026-12-29 at the user's request),
   `setGroupFolded(id, bool)`, `moveVideo(videoId, groupId|null)`.
 - Group ids: `g` + timestamp/random string.
 

@@ -134,7 +134,7 @@ main {
 #controls label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 #offset-input { width: 64px; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
 #translate-select { padding: 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; font-size: 14px; }
-#translation-toggle {
+#translation-toggle, #download-transcript-btn {
   padding: 8px 12px;
   border: 1px solid #ccc;
   border-radius: 6px;
@@ -143,5 +143,5 @@ main {
   font-size: 13px;
   color: #555;
 }
-#translation-toggle:hover:not(:disabled) { border-color: #1a73e8; color: #1a73e8; }
-#translation-toggle:disabled { opacity: 0.5; cursor: default; }
+#translation-toggle:hover:not(:disabled), #download-transcript-btn:hover:not(:disabled) { border-color: #1a73e8; color: #1a73e8; }
+#translation-toggle:disabled, #download-transcript-btn:disabled { opacity: 0.5; cursor: default; }

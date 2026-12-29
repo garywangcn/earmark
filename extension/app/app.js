@@ -16,6 +16,7 @@ const els = {
   exportBtn: document.getElementById("export-btn"),
   importBtn: document.getElementById("import-btn"),
   importFile: document.getElementById("import-file"),
+  downloadTranscriptBtn: document.getElementById("download-transcript-btn"),
 };
 
 let currentVideoId = store.state.lastVideoId;
@@ -189,6 +190,7 @@ function renderList() {
     if (!video.folded) section.appendChild(renderTimestamps(videoId, video));
     els.groups.appendChild(section);
   }
+  updateDownloadButton();
   const latestEl = els.groups.querySelector("li.latest");
   if (latestEl) latestEl.scrollIntoView({ block: "nearest" });
 }
@@ -331,6 +333,17 @@ els.translationToggle.addEventListener("click", () => {
   if (store.state.settings.showTranslation) ensureTranslations();
 });
 
+const today = () => new Date().toISOString().slice(0, 10);
+
+function downloadFile(name, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 0);
+}
+
 els.exportBtn.addEventListener("click", () => {
   const payload = {
     app: "earmark",
@@ -339,12 +352,33 @@ els.exportBtn.addEventListener("click", () => {
     groups: store.state.groups,
     videos: store.state.videos,
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `earmark-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  downloadFile(`earmark-${today()}.json`, JSON.stringify(payload, null, 2), "application/json");
+});
+
+// The transcript download only covers the current video — captions are only
+// fetched for it (YouTube rate limits).
+function updateDownloadButton() {
+  els.downloadTranscriptBtn.disabled = !currentVideoId || !snippetsFor(currentVideoId);
+}
+
+els.downloadTranscriptBtn.addEventListener("click", () => {
+  const videoId = currentVideoId;
+  const snippets = videoId && snippetsFor(videoId);
+  if (!snippets) return;
+  const video = store.getVideo(videoId);
+  const title = (video && video.title) || videoId;
+  const { showTranslation, translateTo, rewindSeconds } = store.state.settings;
+  const text = formatTranscriptText({
+    title,
+    videoId,
+    snippets,
+    translated: showTranslation && translateTo ? translations[videoId] : null,
+    marks: video ? video.timestamps : [],
+    rewindSeconds,
+    date: today(),
+  });
+  downloadFile(transcriptFilename(title, videoId), text, "text/plain;charset=utf-8");
+  els.downloadTranscriptBtn.blur();
 });
 
 function importData(text) {

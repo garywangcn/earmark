@@ -95,6 +95,50 @@ function findSnippetsInRange(snippets, from, to) {
   return result;
 }
 
+const collapse = (text) => String(text || "").replace(/\s+/g, " ").trim();
+
+// The full transcript as a readable text file: a header, then one
+// "  m:ss  line" per caption, starred (★) when it falls in a mark's replay
+// window, with the translated line (if given) aligned underneath.
+function formatTranscriptText({ title, videoId, snippets, translated, marks, rewindSeconds, date }) {
+  const starred = new Set();
+  for (const m of marks || []) {
+    for (const s of findSnippetsInRange(snippets, Math.max(0, m - rewindSeconds), m)) starred.add(s);
+  }
+  const hasTranslation = Array.isArray(translated) && translated.length > 0;
+  const out = [title, `https://www.youtube.com/watch?v=${videoId}`, `Exported from EarMark on ${date}`, ""];
+  for (const s of snippets || []) {
+    const prefix = `${starred.has(s) ? "★ " : "  "}${formatTime(s.start)}  `;
+    out.push(prefix + collapse(s.text));
+    if (hasTranslation) {
+      const t = findSnippet(translated, s.start);
+      const tText = t && collapse(t.text);
+      if (tText) out.push(" ".repeat(prefix.length) + tText);
+    }
+  }
+  return out.join("\n") + "\n";
+}
+
+// A safe download filename from the video title, e.g. 'Ep 1: "Why?"' -> "Ep 1 Why.txt".
+function transcriptFilename(title, videoId) {
+  const clean = String(title || "")
+    .replace(/[\\/:*?"<>|\n\r\t]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100)
+    .trim();
+  return `${clean || videoId}.txt`;
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { parseYouTubeUrl, formatTime, findSnippet, findSnippetsInRange, pickCaptionTrack, spokenLanguage };
+  module.exports = {
+    parseYouTubeUrl,
+    formatTime,
+    findSnippet,
+    findSnippetsInRange,
+    pickCaptionTrack,
+    spokenLanguage,
+    formatTranscriptText,
+    transcriptFilename,
+  };
 }

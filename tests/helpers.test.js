@@ -8,6 +8,8 @@ const {
   findSnippetsInRange,
   pickCaptionTrack,
   spokenLanguage,
+  formatTranscriptText,
+  transcriptFilename,
 } = require("../extension/app/helpers.js");
 
 test("pickCaptionTrack prefers the manual track in the spoken (ASR) language", () => {
@@ -196,3 +198,41 @@ test("findSnippetsInRange falls back to the last line before the window", () => 
   assert.deepStrictEqual(findSnippetsInRange(null, 0, 5), []);
 });
 
+
+const transcriptBase = {
+  title: "T",
+  videoId: "abcdefghijk",
+  snippets: [{ start: 0, text: "Hello  world" }, { start: 65, text: "Bye" }],
+  translated: null,
+  marks: [],
+  rewindSeconds: 3,
+  date: "2026-12-28",
+};
+
+test("formatTranscriptText writes header and one line per snippet", () => {
+  assert.strictEqual(
+    formatTranscriptText(transcriptBase),
+    "T\nhttps://www.youtube.com/watch?v=abcdefghijk\nExported from EarMark on 2026-12-28\n\n  0:00  Hello world\n  1:05  Bye\n"
+  );
+});
+
+test("formatTranscriptText stars lines in a mark's replay window", () => {
+  const text = formatTranscriptText({
+    ...transcriptBase,
+    snippets: [{ start: 0, text: "a" }, { start: 10, text: "b" }, { start: 20, text: "c" }],
+    marks: [12],
+  });
+  const lines = text.split("\n").slice(4, 7);
+  assert.deepStrictEqual(lines, ["  0:00  a", "★ 0:10  b", "  0:20  c"]);
+});
+
+test("formatTranscriptText adds aligned translation lines", () => {
+  const lines = formatTranscriptText({ ...transcriptBase, translated: [{ start: 0, text: "你好" }] }).split("\n");
+  const i = lines.indexOf("  0:00  Hello world");
+  assert.strictEqual(lines[i + 1], "        你好");
+});
+
+test("transcriptFilename sanitises and falls back to the id", () => {
+  assert.strictEqual(transcriptFilename('Ep 1: "Why?"', "abcdefghijk"), "Ep 1 Why.txt");
+  assert.strictEqual(transcriptFilename("  ", "abcdefghijk"), "abcdefghijk.txt");
+});

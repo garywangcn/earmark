@@ -253,3 +253,44 @@ test("groupOf ignores a dangling groupId", () => {
   const store = createStore(fakeStorage(raw));
   assert.strictEqual(store.groupOf("vid00000001"), null);
 });
+
+test("mergeGroups adds new groups, keeps local names, tolerates junk", () => {
+  const raw = JSON.stringify({
+    settings: { rewindSeconds: 3 }, lastVideoId: null, videos: {},
+    groups: { a: { name: "Local", folded: false, createdAt: "2026-01-01" } },
+  });
+  const store = createStore(fakeStorage(raw));
+  store.mergeGroups({ a: { name: "Remote" }, b: { name: "B" }, c: { name: "  " } });
+  assert.strictEqual(store.state.groups.a.name, "Local");
+  assert.strictEqual(store.state.groups.b.name, "B");
+  assert.strictEqual(store.state.groups.b.folded, false);
+  assert.strictEqual(store.state.groups.c, undefined);
+  assert.doesNotThrow(() => store.mergeGroups(null));
+  assert.doesNotThrow(() => store.mergeGroups("junk"));
+});
+
+test("mergeVideos applies incoming groupId only to new or ungrouped videos", () => {
+  const store = createStore(fakeStorage());
+  const a = store.createGroup("A");
+  store.mergeGroups({ b: { name: "B" } });
+  store.setLastVideo("local000001");
+  store.setLastVideo("local000002");
+  store.moveVideo("local000001", a);
+  store.mergeVideos({
+    local000001: { timestamps: [], groupId: "b" },
+    local000002: { timestamps: [], groupId: "b" },
+    newvid00001: { timestamps: [], groupId: "b" },
+    newvid00002: { timestamps: [], groupId: "missing" },
+  });
+  assert.strictEqual(store.groupOf("local000001"), a);
+  assert.strictEqual(store.groupOf("local000002"), "b");
+  assert.strictEqual(store.groupOf("newvid00001"), "b");
+  assert.strictEqual(store.groupOf("newvid00002"), null);
+  assert.strictEqual("groupId" in store.getVideo("newvid00002"), false);
+});
+
+test("mergeVideos from an old export leaves videos ungrouped", () => {
+  const store = createStore(fakeStorage());
+  store.mergeVideos({ newvid00001: { title: "T", timestamps: [1] } });
+  assert.strictEqual(store.groupOf("newvid00001"), null);
+});

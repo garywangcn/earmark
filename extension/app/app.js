@@ -334,8 +334,9 @@ els.translationToggle.addEventListener("click", () => {
 els.exportBtn.addEventListener("click", () => {
   const payload = {
     app: "earmark",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
+    groups: store.state.groups,
     videos: store.state.videos,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -358,6 +359,7 @@ function importData(text) {
     showError("Import failed: not an EarMark export file.");
     return;
   }
+  store.mergeGroups(data.groups); // before videos, so they can join these groups
   store.mergeVideos(data.videos);
   showError("");
   renderList();

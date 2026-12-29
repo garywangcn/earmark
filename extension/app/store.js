@@ -39,6 +39,7 @@ function createStore(storage) {
   }
 
   const cleanName = (name) => (typeof name === "string" ? name.trim() : "");
+  const hasGroup = (id) => typeof id === "string" && Object.prototype.hasOwnProperty.call(state.groups, id);
   const newGroupId = () => "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
   return {
@@ -82,6 +83,12 @@ function createStore(storage) {
         const video = ensureVideo(videoId);
         if (isNew && typeof incoming.title === "string") video.title = incoming.title;
         if (isNew && typeof incoming.folded === "boolean") video.folded = incoming.folded;
+        if (
+          hasGroup(incoming.groupId) &&
+          (isNew || !hasGroup(video.groupId))
+        ) {
+          video.groupId = incoming.groupId;
+        }
         if (!video.transcript && Array.isArray(incoming.transcript)) {
           video.transcript = incoming.transcript;
         }
@@ -94,6 +101,23 @@ function createStore(storage) {
         if (typeof incoming.updatedAt === "string" && incoming.updatedAt > video.updatedAt) {
           video.updatedAt = incoming.updatedAt;
         }
+      }
+      save();
+    },
+    // Merge an exported `groups` map: new group ids are added, local names win.
+    // Call before mergeVideos so incoming videos can join these groups.
+    mergeGroups(groups) {
+      if (!groups || typeof groups !== "object") return;
+      for (const [id, incoming] of Object.entries(groups)) {
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || id === "__proto__") continue;
+        if (hasGroup(id)) continue;
+        const name = incoming && cleanName(incoming.name);
+        if (!name) continue;
+        state.groups[id] = {
+          name,
+          folded: typeof incoming.folded === "boolean" ? incoming.folded : false,
+          createdAt: typeof incoming.createdAt === "string" ? incoming.createdAt : new Date().toISOString(),
+        };
       }
       save();
     },
@@ -140,7 +164,7 @@ function createStore(storage) {
     },
     moveVideo(videoId, groupId) {
       const video = ensureVideo(videoId);
-      if (groupId && state.groups[groupId]) video.groupId = groupId;
+      if (hasGroup(groupId)) video.groupId = groupId;
       else delete video.groupId;
       save();
     },
@@ -148,7 +172,7 @@ function createStore(storage) {
     groupOf(videoId) {
       const video = state.videos[videoId];
       const id = video && video.groupId;
-      return id && state.groups[id] ? id : null;
+      return hasGroup(id) ? id : null;
     },
     setRewindSeconds(n) {
       state.settings.rewindSeconds = n;

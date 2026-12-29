@@ -155,6 +155,7 @@ function renderTimestamps(videoId, video) {
 // `draft` keeps typed text across re-renders (e.g. a title fetch landing mid-typing).
 let nameEdit = null; // { kind: "new", moveVideoId?, draft? } | { kind: "rename", groupId, draft? }
 let menuFor = null; // videoId whose "Move to group" menu is open
+let rendering = false; // true while renderList rebuilds the sidebar
 
 function el(tag, className, text) {
   const e = document.createElement(tag);
@@ -181,15 +182,22 @@ function nameEditor(initial, onCommit) {
     renderList();
   };
   input.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // IME is still composing
     if (e.key === "Enter") finish(true);
     else if (e.key === "Escape") finish(false);
   });
-  input.addEventListener("input", () => {
-    if (edit) edit.draft = input.value;
-  });
-  // Ignore the blur a re-render causes by removing the input.
+  // Keep the typed text and caret, so a re-render can restore them.
+  const remember = () => {
+    if (!edit) return;
+    edit.draft = input.value;
+    edit.sel = [input.selectionStart, input.selectionEnd];
+  };
+  for (const type of ["input", "select", "keyup", "mouseup"]) input.addEventListener(type, remember);
+  // Clicking elsewhere commits. Ignore blurs caused by a re-render (removing or
+  // refocusing the input) or by the whole window losing focus.
   input.addEventListener("blur", () => {
-    if (input.isConnected) finish(true);
+    if (rendering || !input.isConnected || !document.hasFocus()) return;
+    finish(true);
   });
   return input;
 }
@@ -297,6 +305,15 @@ const sortedGroups = () =>
   Object.entries(store.state.groups).sort((a, b) => a[1].name.localeCompare(b[1].name));
 
 function renderList() {
+  rendering = true;
+  try {
+    renderSidebar();
+  } finally {
+    rendering = false;
+  }
+}
+
+function renderSidebar() {
   els.groups.innerHTML = "";
   const videos = Object.entries(store.state.videos).sort((a, b) =>
     (b[1].updatedAt || "").localeCompare(a[1].updatedAt || "")
@@ -322,7 +339,10 @@ function renderList() {
   const editor = focusInput || els.groups.querySelector(".folder-name-input");
   if (editor) {
     editor.focus();
-    editor.select();
+    // First open selects all (handy for rename); later renders restore the caret.
+    const sel = nameEdit && nameEdit.sel;
+    if (sel) editor.setSelectionRange(sel[0], sel[1]);
+    else editor.select();
   }
   const latestEl = els.groups.querySelector("li.latest");
   if (latestEl && !editor) latestEl.scrollIntoView({ block: "nearest" });

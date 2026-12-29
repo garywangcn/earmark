@@ -1,6 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "listenpractice:v1";
+const GROUP_COLOR_COUNT = 8; // pastel backgrounds .folder.c0 – .c7 in style.css
 
 // storage: anything with getItem/setItem (localStorage in the browser, a fake in tests)
 function createStore(storage) {
@@ -40,6 +41,18 @@ function createStore(storage) {
 
   const cleanName = (name) => (typeof name === "string" ? name.trim() : "");
   const hasGroup = (id) => typeof id === "string" && Object.prototype.hasOwnProperty.call(state.groups, id);
+  const validColor = (c) => Number.isInteger(c) && c >= 0 && c < GROUP_COLOR_COUNT;
+  // Least-used color, so groups side by side look different.
+  const nextColor = () => {
+    const used = new Array(GROUP_COLOR_COUNT).fill(0);
+    for (const g of Object.values(state.groups)) if (validColor(g.color)) used[g.color]++;
+    return used.indexOf(Math.min(...used));
+  };
+  // Groups saved before colors existed get one now, oldest first (saved with the next change).
+  Object.values(state.groups)
+    .filter((g) => g && !validColor(g.color))
+    .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")))
+    .forEach((g) => (g.color = nextColor()));
   const newGroupId = () => "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
   return {
@@ -118,6 +131,7 @@ function createStore(storage) {
           folded: typeof incoming.folded === "boolean" ? incoming.folded : false,
           createdAt: typeof incoming.createdAt === "string" ? incoming.createdAt : new Date().toISOString(),
         };
+        state.groups[id].color = validColor(incoming.color) ? incoming.color : nextColor();
       }
       save();
     },
@@ -139,7 +153,7 @@ function createStore(storage) {
       if (!clean) return null;
       let id = newGroupId();
       while (state.groups[id]) id = newGroupId();
-      state.groups[id] = { name: clean, folded: false, createdAt: new Date().toISOString() };
+      state.groups[id] = { name: clean, folded: false, color: nextColor(), createdAt: new Date().toISOString() };
       save();
       return id;
     },
@@ -190,5 +204,5 @@ function createStore(storage) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { createStore, STORAGE_KEY };
+  module.exports = { createStore, STORAGE_KEY, GROUP_COLOR_COUNT };
 }

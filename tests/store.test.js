@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { createStore, STORAGE_KEY } = require("../extension/app/store.js");
+const { createStore, STORAGE_KEY, GROUP_COLOR_COUNT } = require("../extension/app/store.js");
 
 function fakeStorage(initial) {
   const map = new Map(initial ? [[STORAGE_KEY, initial]] : []);
@@ -293,4 +293,39 @@ test("mergeVideos from an old export leaves videos ungrouped", () => {
   const store = createStore(fakeStorage());
   store.mergeVideos({ newvid00001: { title: "T", timestamps: [1] } });
   assert.strictEqual(store.groupOf("newvid00001"), null);
+});
+
+test("createGroup gives each new group the least-used color", () => {
+  const store = createStore(fakeStorage());
+  const colors = [];
+  for (let i = 0; i < GROUP_COLOR_COUNT; i++) colors.push(store.state.groups[store.createGroup("G" + i)].color);
+  assert.deepStrictEqual([...colors].sort((a, b) => a - b), [...Array(GROUP_COLOR_COUNT).keys()]);
+  const firstId = Object.keys(store.state.groups)[0];
+  store.deleteGroup(firstId);
+  assert.strictEqual(store.state.groups[store.createGroup("Again")].color, colors[0]);
+});
+
+test("mergeGroups keeps a valid incoming color and assigns one otherwise", () => {
+  const store = createStore(fakeStorage());
+  store.mergeGroups({ a: { name: "A", color: 3 }, b: { name: "B", color: 99 }, c: { name: "C" } });
+  assert.strictEqual(store.state.groups.a.color, 3);
+  const { b, c } = store.state.groups;
+  for (const g of [b, c]) assert.ok(Number.isInteger(g.color) && g.color >= 0 && g.color < GROUP_COLOR_COUNT);
+  assert.strictEqual(new Set([3, b.color, c.color]).size, 3);
+});
+
+test("groups saved without a color get distinct colors on load", () => {
+  const raw = JSON.stringify({
+    settings: { rewindSeconds: 3 }, lastVideoId: null, videos: {},
+    groups: {
+      a: { name: "A", createdAt: "2026-01-01" },
+      b: { name: "B", createdAt: "2026-01-02", color: 0 },
+      c: { name: "C", createdAt: "2026-01-03" },
+    },
+  });
+  const store = createStore(fakeStorage(raw));
+  const colors = ["a", "b", "c"].map((id) => store.state.groups[id].color);
+  assert.strictEqual(colors[1], 0);
+  assert.strictEqual(new Set(colors).size, 3);
+  assert.strictEqual(store.state.groups[store.createGroup("D")].color === 0, false);
 });

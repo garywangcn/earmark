@@ -262,7 +262,7 @@ function renderVideo(videoId, video) {
 }
 
 function renderFolder(groupId, group, videos) {
-  const section = el("section", "folder");
+  const section = el("section", `folder c${group.color}`);
   const header = el("div", "folder-header");
   const fold = el("button", "fold", group.folded ? "▸" : "▾");
   fold.title = "Fold/unfold group";

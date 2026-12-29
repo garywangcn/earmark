@@ -149,6 +149,15 @@ main {
 
 /* Groups (folders) of videos */
 .folder { margin-bottom: 12px; border: 1px solid #e6e6ea; border-radius: 8px; background: #fafafb; }
+/* One light background per group (index stored as group.color). */
+.folder.c0 { background: #eef4ff; border-color: #d3e1fb; } /* blue */
+.folder.c1 { background: #eefaf1; border-color: #cdebd6; } /* green */
+.folder.c2 { background: #fff6e8; border-color: #f6dfb8; } /* amber */
+.folder.c3 { background: #fcefff; border-color: #ecd2f2; } /* violet */
+.folder.c4 { background: #ffeff0; border-color: #f6d1d4; } /* rose */
+.folder.c5 { background: #eaf9f9; border-color: #c8e9ea; } /* teal */
+.folder.c6 { background: #f9f8e6; border-color: #e7e4bd; } /* olive */
+.folder.c7 { background: #f2f1fb; border-color: #dbd8f1; } /* lavender */
 .folder-header { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 2px; }
 .folder-name {
   font-weight: 700;
